@@ -69,6 +69,11 @@
   </div>
 
   <div>
+    <label><span>Смягчение блика на шее</span><span id="vNeck">100%</span></label>
+    <input type="range" id="neckFix" min="0" max="100" value="100">
+  </div>
+
+  <div>
     <label><span>Растворение краёв фото</span><span id="vVig">90%</span></label>
     <input type="range" id="vignette" min="0" max="100" value="90">
   </div>
@@ -83,6 +88,7 @@
   const offsetYEl = document.getElementById('offsetY');
   const briEl = document.getElementById('brightness');
   const conEl = document.getElementById('contrast');
+  const neckEl = document.getElementById('neckFix');
   const vigEl = document.getElementById('vignette');
   let img = new Image();
   let loaded = false;
@@ -98,6 +104,7 @@
     const offY = (offsetYEl.value / 100) * size;
     const bri = briEl.value;
     const con = conEl.value;
+    const neck = neckEl.value / 100;
     const vig = vigEl.value / 100;
 
     const scale = Math.min(size / img.width, size / img.height) * zoom;
@@ -110,6 +117,21 @@
     c.filter = `brightness(${bri}%) contrast(${con}%) saturate(86%)`;
     c.drawImage(img, x, y, w, h);
     c.restore();
+
+    // Точечное выравнивание красноватого блика на шее под естественный тон кожи
+    if (neck > 0) {
+      const nx = x + w * 0.505;
+      const ny = y + h * 0.168;
+      const nr = w * 0.055;
+      const skinGrad = c.createRadialGradient(nx, ny, nr * 0.1, nx, ny, nr);
+      skinGrad.addColorStop(0, `rgba(148, 114, 92, ${0.88 * neck})`);
+      skinGrad.addColorStop(0.55, `rgba(138, 105, 84, ${0.55 * neck})`);
+      skinGrad.addColorStop(1, 'rgba(138, 105, 84, 0)');
+      c.fillStyle = skinGrad;
+      c.beginPath();
+      c.arc(nx, ny, nr, 0, Math.PI * 2);
+      c.fill();
+    }
 
     if (vig > 0) {
       const edgeW = w * 0.32 * vig;
@@ -145,6 +167,7 @@
     document.getElementById('vY').textContent = offsetYEl.value + '%';
     document.getElementById('vBri').textContent = briEl.value + '%';
     document.getElementById('vCon').textContent = conEl.value + '%';
+    document.getElementById('vNeck').textContent = neckEl.value + '%';
     document.getElementById('vVig').textContent = vigEl.value + '%';
     renderTo(view);
   }
@@ -160,7 +183,7 @@
     reader.readAsDataURL(file);
   });
 
-  [zoomEl, offsetYEl, briEl, conEl, vigEl].forEach(el => el.addEventListener('input', update));
+  [zoomEl, offsetYEl, briEl, conEl, neckEl, vigEl].forEach(el => el.addEventListener('input', update));
 
   document.getElementById('download').addEventListener('click', () => {
     if (!loaded) { alert('Сначала выберите фото'); return; }
