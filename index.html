@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Обложка 3000×3000 • Ce qui fait mal</title>
+<title>Обложка 3000×3000 • Atelier Lumière & Mer</title>
 <style>
   body {
     margin: 0; padding: 20px; background: #0c0d10; color: #e8e2d5;
@@ -36,7 +36,7 @@
 </head>
 <body>
 
-<h2>Ce qui fait mal • 3000×3000</h2>
+<h2>Обложка • 3000×3000</h2>
 
 <div class="preview-wrap">
   <canvas id="view" width="600" height="600"></canvas>
@@ -59,13 +59,13 @@
   </div>
 
   <div>
-    <label><span>Яркость (как в L'Indécision)</span><span id="vBri">75%</span></label>
-    <input type="range" id="brightness" min="50" max="115" value="75">
+    <label><span>Яркость (как в L'Indécision)</span><span id="vBri">76%</span></label>
+    <input type="range" id="brightness" min="50" max="115" value="76">
   </div>
 
   <div>
-    <label><span>Глубина светотени</span><span id="vCon">116%</span></label>
-    <input type="range" id="contrast" min="80" max="150" value="116">
+    <label><span>Глубина светотени</span><span id="vCon">108%</span></label>
+    <input type="range" id="contrast" min="80" max="140" value="108">
   </div>
 
   <div>
@@ -100,7 +100,6 @@
     const con = conEl.value;
     const vig = vigEl.value / 100;
 
-    // Вписываем фото целиком по высоте в центр квадрата (Math.min вместо Math.max)
     const scale = Math.min(size / img.width, size / img.height) * zoom;
     const w = img.width * scale;
     const h = img.height * scale;
@@ -108,12 +107,11 @@
     const y = (size - h) / 2 + offY;
 
     c.save();
-    c.filter = `brightness(${bri}%) contrast(${con}%) sepia(10%)`;
+    c.filter = `brightness(${bri}%) contrast(${con}%) saturate(86%)`;
     c.drawImage(img, x, y, w, h);
     c.restore();
 
     if (vig > 0) {
-      // Растворяем левый и правый края самой фотографии в чёрный фон без резких линий
       const edgeW = w * 0.32 * vig;
       const leftGrad = c.createLinearGradient(x, 0, x + edgeW, 0);
       leftGrad.addColorStop(0, 'rgba(0,0,0,1)');
@@ -127,7 +125,6 @@
       c.fillStyle = rightGrad;
       c.fillRect(x + w - edgeW, y - 2, edgeW + 2, h + 4);
 
-      // Мягко растворяем верхний и нижний край самой фотографии
       const edgeH = h * 0.16 * vig;
       const topGrad = c.createLinearGradient(0, y, 0, y + edgeH);
       topGrad.addColorStop(0, 'rgba(0,0,0,1)');
@@ -174,7 +171,7 @@
     out.toBlob((blob) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'Ce_qui_fait_mal_3000x3000.jpg';
+      a.download = 'cover_3000x3000.jpg';
       document.body.appendChild(a);
       a.click();
       a.remove();
