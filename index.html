@@ -44,33 +44,33 @@
 
 <div class="controls">
   <label class="btn-file">
-    1. Выбрать твоё фото
+    1. Выбрать чистое вертикальное фото
     <input type="file" id="upload" accept="image/*">
   </label>
 
   <div>
-    <label><span>Масштаб кадра</span><span id="vZoom">100%</span></label>
-    <input type="range" id="zoom" min="80" max="160" value="100">
+    <label><span>Масштаб по высоте</span><span id="vZoom">92%</span></label>
+    <input type="range" id="zoom" min="70" max="130" value="92">
   </div>
 
   <div>
-    <label><span>Сдвиг вверх / вниз</span><span id="vY">0%</span></label>
-    <input type="range" id="offsetY" min="-25" max="25" value="0">
+    <label><span>Сдвиг вверх / вниз</span><span id="vY">2%</span></label>
+    <input type="range" id="offsetY" min="-20" max="20" value="2">
   </div>
 
   <div>
-    <label><span>Яркость (как в L'Indécision)</span><span id="vBri">78%</span></label>
-    <input type="range" id="brightness" min="50" max="115" value="78">
+    <label><span>Яркость (как в L'Indécision)</span><span id="vBri">75%</span></label>
+    <input type="range" id="brightness" min="50" max="115" value="75">
   </div>
 
   <div>
-    <label><span>Глубина светотени</span><span id="vCon">118%</span></label>
-    <input type="range" id="contrast" min="80" max="150" value="118">
+    <label><span>Глубина светотени</span><span id="vCon">116%</span></label>
+    <input type="range" id="contrast" min="80" max="150" value="116">
   </div>
 
   <div>
-    <label><span>Растворение краёв в темноту</span><span id="vVig">92%</span></label>
-    <input type="range" id="vignette" min="0" max="100" value="92">
+    <label><span>Растворение краёв фото</span><span id="vVig">90%</span></label>
+    <input type="range" id="vignette" min="0" max="100" value="90">
   </div>
 
   <button class="btn" id="download">2. Скачать 3000×3000 JPG</button>
@@ -100,7 +100,8 @@
     const con = conEl.value;
     const vig = vigEl.value / 100;
 
-    const scale = Math.max(size / img.width, size / img.height) * zoom;
+    // Вписываем фото целиком по высоте в центр квадрата (Math.min вместо Math.max)
+    const scale = Math.min(size / img.width, size / img.height) * zoom;
     const w = img.width * scale;
     const h = img.height * scale;
     const x = (size - w) / 2;
@@ -112,37 +113,33 @@
     c.restore();
 
     if (vig > 0) {
-      // Мягкое овальное затемнение вокруг фигуры (как в L'Indécision)
-      const grad = c.createRadialGradient(
-        size * 0.5, size * 0.52, size * 0.14,
-        size * 0.5, size * 0.52, size * (0.44 - vig * 0.08)
-      );
-      grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(0.55, `rgba(0,0,0,${0.62 * vig})`);
-      grad.addColorStop(1, 'rgba(0,0,0,1)');
-      c.fillStyle = grad;
-      c.fillRect(0, 0, size, size);
+      // Растворяем левый и правый края самой фотографии в чёрный фон без резких линий
+      const edgeW = w * 0.32 * vig;
+      const leftGrad = c.createLinearGradient(x, 0, x + edgeW, 0);
+      leftGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      leftGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = leftGrad;
+      c.fillRect(x - 2, y - 2, edgeW + 2, h + 4);
 
-      // Плавное растворение боковых границ штор
-      const sideGrad = c.createLinearGradient(0, 0, size, 0);
-      sideGrad.addColorStop(0, 'rgba(0,0,0,1)');
-      sideGrad.addColorStop(0.32, 'rgba(0,0,0,1)');
-      sideGrad.addColorStop(0.41, 'rgba(0,0,0,0)');
-      sideGrad.addColorStop(0.59, 'rgba(0,0,0,0)');
-      sideGrad.addColorStop(0.68, 'rgba(0,0,0,1)');
-      sideGrad.addColorStop(1, 'rgba(0,0,0,1)');
-      c.fillStyle = sideGrad;
-      c.fillRect(0, 0, size, size);
+      const rightGrad = c.createLinearGradient(x + w - edgeW, 0, x + w, 0);
+      rightGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      rightGrad.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = rightGrad;
+      c.fillRect(x + w - edgeW, y - 2, edgeW + 2, h + 4);
 
-      // Плавное растворение верхней границы штор
-      const topGrad = c.createLinearGradient(0, 0, 0, size);
+      // Мягко растворяем верхний и нижний край самой фотографии
+      const edgeH = h * 0.16 * vig;
+      const topGrad = c.createLinearGradient(0, y, 0, y + edgeH);
       topGrad.addColorStop(0, 'rgba(0,0,0,1)');
-      topGrad.addColorStop(0.18, 'rgba(0,0,0,1)');
-      topGrad.addColorStop(0.30, 'rgba(0,0,0,0)');
-      topGrad.addColorStop(0.88, 'rgba(0,0,0,0)');
-      topGrad.addColorStop(1, 'rgba(0,0,0,1)');
+      topGrad.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = topGrad;
-      c.fillRect(0, 0, size, size);
+      c.fillRect(x - 2, y - 2, w + 4, edgeH + 2);
+
+      const botGrad = c.createLinearGradient(0, y + h - edgeH, 0, y + h);
+      botGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      botGrad.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = botGrad;
+      c.fillRect(x - 2, y + h - edgeH, w + 4, edgeH + 2);
     }
   }
 
