@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Обложка 3000×3000 • Ce qui fait mal</title>
+<style>
+  body {
+    margin: 0; padding: 20px; background: #0c0d10; color: #e8e2d5;
+    font-family: Georgia, serif; display: flex; flex-direction: column;
+    align-items: center; min-height: 100vh;
+  }
+  h2 { font-weight: normal; letter-spacing: 1px; color: #d4af37; margin-bottom: 14px; text-align: center; }
+  .preview-wrap {
+    width: 320px; height: 320px; border: 1px solid #333;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.85); margin-bottom: 18px; background: #000;
+  }
+  canvas#view { width: 100%; height: 100%; display: block; }
+  .controls {
+    width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px;
+    background: #14161c; padding: 16px; border-radius: 12px; border: 1px solid #262933;
+  }
+  label { display: flex; justify-content: space-between; font-size: 13px; color: #bfb8a8; }
+  input[type="range"] { width: 100%; accent-color: #d4af37; margin-top: 4px; }
+  .btn {
+    background: linear-gradient(135deg, #c59b27, #e5c158); color: #0b0c0e;
+    border: none; padding: 13px; border-radius: 8px; font-weight: bold;
+    font-size: 15px; cursor: pointer; text-align: center; margin-top: 4px;
+  }
+  .btn-file {
+    background: #1f232d; color: #e8e2d5; border: 1px solid #d4af37;
+    padding: 11px; border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px;
+  }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<h2>Ce qui fait mal • 3000×3000</h2>
+
+<div class="preview-wrap">
+  <canvas id="view" width="600" height="600"></canvas>
+</div>
+
+<div class="controls">
+  <label class="btn-file">
+    1. Выбрать твоё фото
+    <input type="file" id="upload" accept="image/*">
+  </label>
+
+  <div>
+    <label><span>Масштаб кадра</span><span id="vZoom">122%</span></label>
+    <input type="range" id="zoom" min="80" max="200" value="122">
+  </div>
+
+  <div>
+    <label><span>Сдвиг вверх / вниз</span><span id="vY">-4%</span></label>
+    <input type="range" id="offsetY" min="-30" max="30" value="-4">
+  </div>
+
+  <div>
+    <label><span>Растворение краёв в темноту</span><span id="vVig">82%</span></label>
+    <input type="range" id="vignette" min="0" max="100" value="82">
+  </div>
+
+  <div>
+    <label><span>Глубина светотени</span><span id="vCon">114%</span></label>
+    <input type="range" id="contrast" min="80" max="150" value="114">
+  </div>
+
+  <button class="btn" id="download">2. Скачать 3000×3000 JPG</button>
+</div>
+
+<script>
+  const upload = document.getElementById('upload');
+  const view = document.getElementById('view');
+  const ctx = view.getContext('2d');
+  const zoomEl = document.getElementById('zoom');
+  const offsetYEl = document.getElementById('offsetY');
+  const vigEl = document.getElementById('vignette');
+  const conEl = document.getElementById('contrast');
+  let img = new Image();
+  let loaded = false;
+
+  function renderTo(canvas) {
+    const size = canvas.width;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#000000';
+    c.fillRect(0, 0, size, size);
+    if (!loaded) return;
+
+    const zoom = zoomEl.value / 100;
+    const offY = (offsetYEl.value / 100) * size;
+    const vig = vigEl.value / 100;
+    const con = conEl.value;
+
+    const scale = Math.max(size / img.width, size / img.height) * zoom;
+    const w = img.width * scale;
+    const h = img.height * scale;
+    const x = (size - w) / 2;
+    const y = (size - h) / 2 + offY;
+
+    c.save();
+    c.filter = `contrast(${con}%) brightness(94%) sepia(8%)`;
+    c.drawImage(img, x, y, w, h);
+    c.restore();
+
+    // Плавное растворение боковых и верхних границ в абсолютную темноту
+    if (vig > 0) {
+      const grad = c.createRadialGradient(
+        size * 0.5, size * 0.48, size * (0.24 - vig * 0.12),
+        size * 0.5, size * 0.5, size * (0.58 - vig * 0.14)
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.65, `rgba(0,0,0,${0.55 * vig})`);
+      grad.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, size, size);
+
+      // Дополнительное мягкое затухание по вертикальным краям штор
+      const sideGrad = c.createLinearGradient(0, 0, size, 0);
+      sideGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      sideGrad.addColorStop(0.24, 'rgba(0,0,0,0)');
+      sideGrad.addColorStop(0.76, 'rgba(0,0,0,0)');
+      sideGrad.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = sideGrad;
+      c.fillRect(0, 0, size, size);
+    }
+  }
+
+  function update() {
+    document.getElementById('vZoom').textContent = zoomEl.value + '%';
+    document.getElementById('vY').textContent = offsetYEl.value + '%';
+    document.getElementById('vVig').textContent = vigEl.value + '%';
+    document.getElementById('vCon').textContent = conEl.value + '%';
+    renderTo(view);
+  }
+
+  upload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      img.onload = () => { loaded = true; update(); };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  [zoomEl, offsetYEl, vigEl, conEl].forEach(el => el.addEventListener('input', update));
+
+  document.getElementById('download').addEventListener('click', () => {
+    if (!loaded) { alert('Сначала выберите фото'); return; }
+    const out = document.createElement('canvas');
+    out.width = 3000;
+    out.height = 3000;
+    renderTo(out);
+    out.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Ce_qui_fait_mal_3000x3000.jpg';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, 'image/jpeg', 0.96);
+  });
+</script>
+</body>
+</html>
