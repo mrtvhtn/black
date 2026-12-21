@@ -14,7 +14,6 @@
   .preview-wrap {
     width: 320px; height: 320px; border: 1px solid #333;
     box-shadow: 0 12px 40px rgba(0,0,0,0.85); margin-bottom: 14px; background: #000;
-    touch-action: none; position: relative;
   }
   canvas#view { width: 100%; height: 100%; display: block; }
   .controls {
@@ -28,11 +27,10 @@
     border: none; padding: 13px; border-radius: 8px; font-weight: bold;
     font-size: 15px; cursor: pointer; text-align: center; margin-top: 4px;
   }
-  .btn-file, .btn-retouch {
+  .btn-file {
     background: #1f232d; color: #e8e2d5; border: 1px solid #d4af37;
     padding: 10px; border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px;
   }
-  .btn-retouch.active { background: #d4af37; color: #0b0c0e; font-weight: bold; }
   input[type="file"] { display: none; }
 </style>
 </head>
@@ -50,8 +48,6 @@
     <input type="file" id="upload" accept="image/*">
   </label>
 
-  <button class="btn-retouch" id="retouchBtn">2. Включить кисть ретуши (проведи по шее)</button>
-
   <div>
     <label><span>Масштаб по высоте</span><span id="vZoom">92%</span></label>
     <input type="range" id="zoom" min="70" max="130" value="92">
@@ -63,8 +59,13 @@
   </div>
 
   <div>
-    <label><span>Бархатное затемнение</span><span id="vDim">34%</span></label>
-    <input type="range" id="dim" min="0" max="70" value="34">
+    <label><span>Бархатное затемнение</span><span id="vDim">36%</span></label>
+    <input type="range" id="dim" min="0" max="70" value="36">
+  </div>
+
+  <div>
+    <label><span>Авто-сглаживание шеи</span><span id="vSmooth">100%</span></label>
+    <input type="range" id="smooth" min="0" max="100" value="100">
   </div>
 
   <div>
@@ -72,7 +73,7 @@
     <input type="range" id="vignette" min="0" max="100" value="90">
   </div>
 
-  <button class="btn" id="download">3. Скачать 3000×3000 JPG</button>
+  <button class="btn" id="download">2. Скачать 3000×3000 JPG</button>
 </div>
 
 <script>
@@ -81,48 +82,10 @@
   const zoomEl = document.getElementById('zoom');
   const offsetYEl = document.getElementById('offsetY');
   const dimEl = document.getElementById('dim');
+  const smoothEl = document.getElementById('smooth');
   const vigEl = document.getElementById('vignette');
-  const retouchBtn = document.getElementById('retouchBtn');
-
   let img = new Image();
   let loaded = false;
-  let retouchMode = false;
-  let spots = []; // массив точек, где ты провела пальцем (в долях 0..1)
-
-  retouchBtn.addEventListener('click', () => {
-    retouchMode = !retouchMode;
-    retouchBtn.classList.toggle('active', retouchMode);
-    retouchBtn.textContent = retouchMode
-      ? 'Кисть включена: проведи пальцем по шее'
-      : '2. Включить кисть ретуши (проведи по шее)';
-  });
-
-  function addSpot(clientX, clientY) {
-    if (!retouchMode || !loaded) return;
-    const rect = view.getBoundingClientRect();
-    const cx = ((clientX - rect.left) / rect.width) * 600;
-    const cy = ((clientY - rect.top) / rect.height) * 600;
-
-    const zoom = zoomEl.value / 100;
-    const offY = (offsetYEl.value / 100) * 600;
-    const scale = Math.min(600 / img.width, 600 / img.height) * zoom;
-    const w = img.width * scale;
-    const h = img.height * scale;
-    const x = (600 - w) / 2;
-    const y = (600 - h) / 2 + offY;
-
-    const rx = (cx - x) / w;
-    const ry = (cy - y) / h;
-    if (rx >= 0 && rx <= 1 && ry >= 0 && ry <= 1) {
-      spots.push({ rx, ry });
-      update();
-    }
-  }
-
-  let drawing = false;
-  view.addEventListener('pointerdown', (e) => { drawing = true; addSpot(e.clientX, e.clientY); });
-  view.addEventListener('pointermove', (e) => { if (drawing) addSpot(e.clientX, e.clientY); });
-  window.addEventListener('pointerup', () => { drawing = false; });
 
   function renderTo(canvas) {
     const size = canvas.width;
@@ -134,6 +97,7 @@
     const zoom = zoomEl.value / 100;
     const offY = (offsetYEl.value / 100) * size;
     const dim = dimEl.value / 100;
+    const smooth = smoothEl.value / 100;
     const vig = vigEl.value / 100;
 
     const scale = Math.min(size / img.width, size / img.height) * zoom;
@@ -143,24 +107,25 @@
     const y = (size - h) / 2 + offY;
 
     c.save();
-    c.filter = 'saturate(86%)';
+    c.filter = 'saturate(84%)';
     c.drawImage(img, x, y, w, h);
     c.restore();
 
-    // Мягкая растушёвка в местах касания пальцем (берёт чистый тон кожи чуть выше/сбоку)
-    spots.forEach(s => {
-      const sx = x + s.rx * w;
-      const sy = y + s.ry * h;
-      const r = w * 0.045;
+    // Автоматическое деликатное выравнивание зоны шеи без перепада цвета
+    if (smooth > 0) {
+      const nx = x + w * 0.54;
+      const ny = y + h * 0.165;
+      const rx = w * 0.085;
+      const ry = h * 0.035;
       c.save();
+      c.globalAlpha = smooth;
       c.beginPath();
-      c.arc(sx, sy, r, 0, Math.PI * 2);
+      c.ellipse(nx, ny, rx, ry, 0, 0, Math.PI * 2);
       c.clip();
-      c.filter = `blur(${size * 0.015}px)`;
-      // Смещаем чистый участок кожи на точку блика
-      c.drawImage(img, x + w * 0.025, y + h * 0.012, w, h);
+      c.filter = `blur(${size * 0.025}px) saturate(78%)`;
+      c.drawImage(img, x, y, w, h);
       c.restore();
-    });
+    }
 
     if (dim > 0) {
       c.fillStyle = `rgba(8, 6, 5, ${dim})`;
@@ -200,6 +165,7 @@
     document.getElementById('vZoom').textContent = zoomEl.value + '%';
     document.getElementById('vY').textContent = offsetYEl.value + '%';
     document.getElementById('vDim').textContent = dimEl.value + '%';
+    document.getElementById('vSmooth').textContent = smoothEl.value + '%';
     document.getElementById('vVig').textContent = vigEl.value + '%';
     renderTo(view);
   }
@@ -207,7 +173,6 @@
   upload.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    spots = [];
     const reader = new FileReader();
     reader.onload = (ev) => {
       img.onload = () => { loaded = true; update(); };
@@ -216,7 +181,7 @@
     reader.readAsDataURL(file);
   });
 
-  [zoomEl, offsetYEl, dimEl, vigEl].forEach(el => el.addEventListener('input', update));
+  [zoomEl, offsetYEl, dimEl, smoothEl, vigEl].forEach(el => el.addEventListener('input', update));
 
   document.getElementById('download').addEventListener('click', () => {
     if (!loaded) { alert('Сначала выберите фото'); return; }
