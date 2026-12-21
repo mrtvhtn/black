@@ -17,11 +17,11 @@
   }
   canvas#view { width: 100%; height: 100%; display: block; }
   .controls {
-    width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px;
+    width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 11px;
     background: #14161c; padding: 16px; border-radius: 12px; border: 1px solid #262933;
   }
   label { display: flex; justify-content: space-between; font-size: 13px; color: #bfb8a8; }
-  input[type="range"] { width: 100%; accent-color: #d4af37; margin-top: 4px; }
+  input[type="range"] { width: 100%; accent-color: #d4af37; margin-top: 3px; }
   .btn {
     background: linear-gradient(135deg, #c59b27, #e5c158); color: #0b0c0e;
     border: none; padding: 13px; border-radius: 8px; font-weight: bold;
@@ -49,23 +49,28 @@
   </label>
 
   <div>
-    <label><span>Масштаб кадра</span><span id="vZoom">122%</span></label>
-    <input type="range" id="zoom" min="80" max="200" value="122">
+    <label><span>Масштаб кадра</span><span id="vZoom">100%</span></label>
+    <input type="range" id="zoom" min="80" max="160" value="100">
   </div>
 
   <div>
-    <label><span>Сдвиг вверх / вниз</span><span id="vY">-4%</span></label>
-    <input type="range" id="offsetY" min="-30" max="30" value="-4">
+    <label><span>Сдвиг вверх / вниз</span><span id="vY">0%</span></label>
+    <input type="range" id="offsetY" min="-25" max="25" value="0">
   </div>
 
   <div>
-    <label><span>Растворение краёв в темноту</span><span id="vVig">82%</span></label>
-    <input type="range" id="vignette" min="0" max="100" value="82">
+    <label><span>Яркость (как в L'Indécision)</span><span id="vBri">78%</span></label>
+    <input type="range" id="brightness" min="50" max="115" value="78">
   </div>
 
   <div>
-    <label><span>Глубина светотени</span><span id="vCon">114%</span></label>
-    <input type="range" id="contrast" min="80" max="150" value="114">
+    <label><span>Глубина светотени</span><span id="vCon">118%</span></label>
+    <input type="range" id="contrast" min="80" max="150" value="118">
+  </div>
+
+  <div>
+    <label><span>Растворение краёв в темноту</span><span id="vVig">92%</span></label>
+    <input type="range" id="vignette" min="0" max="100" value="92">
   </div>
 
   <button class="btn" id="download">2. Скачать 3000×3000 JPG</button>
@@ -74,11 +79,11 @@
 <script>
   const upload = document.getElementById('upload');
   const view = document.getElementById('view');
-  const ctx = view.getContext('2d');
   const zoomEl = document.getElementById('zoom');
   const offsetYEl = document.getElementById('offsetY');
-  const vigEl = document.getElementById('vignette');
+  const briEl = document.getElementById('brightness');
   const conEl = document.getElementById('contrast');
+  const vigEl = document.getElementById('vignette');
   let img = new Image();
   let loaded = false;
 
@@ -91,8 +96,9 @@
 
     const zoom = zoomEl.value / 100;
     const offY = (offsetYEl.value / 100) * size;
-    const vig = vigEl.value / 100;
+    const bri = briEl.value;
     const con = conEl.value;
+    const vig = vigEl.value / 100;
 
     const scale = Math.max(size / img.width, size / img.height) * zoom;
     const w = img.width * scale;
@@ -101,29 +107,41 @@
     const y = (size - h) / 2 + offY;
 
     c.save();
-    c.filter = `contrast(${con}%) brightness(94%) sepia(8%)`;
+    c.filter = `brightness(${bri}%) contrast(${con}%) sepia(10%)`;
     c.drawImage(img, x, y, w, h);
     c.restore();
 
-    // Плавное растворение боковых и верхних границ в абсолютную темноту
     if (vig > 0) {
+      // Мягкое овальное затемнение вокруг фигуры (как в L'Indécision)
       const grad = c.createRadialGradient(
-        size * 0.5, size * 0.48, size * (0.24 - vig * 0.12),
-        size * 0.5, size * 0.5, size * (0.58 - vig * 0.14)
+        size * 0.5, size * 0.52, size * 0.14,
+        size * 0.5, size * 0.52, size * (0.44 - vig * 0.08)
       );
       grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(0.65, `rgba(0,0,0,${0.55 * vig})`);
+      grad.addColorStop(0.55, `rgba(0,0,0,${0.62 * vig})`);
       grad.addColorStop(1, 'rgba(0,0,0,1)');
       c.fillStyle = grad;
       c.fillRect(0, 0, size, size);
 
-      // Дополнительное мягкое затухание по вертикальным краям штор
+      // Плавное растворение боковых границ штор
       const sideGrad = c.createLinearGradient(0, 0, size, 0);
       sideGrad.addColorStop(0, 'rgba(0,0,0,1)');
-      sideGrad.addColorStop(0.24, 'rgba(0,0,0,0)');
-      sideGrad.addColorStop(0.76, 'rgba(0,0,0,0)');
+      sideGrad.addColorStop(0.32, 'rgba(0,0,0,1)');
+      sideGrad.addColorStop(0.41, 'rgba(0,0,0,0)');
+      sideGrad.addColorStop(0.59, 'rgba(0,0,0,0)');
+      sideGrad.addColorStop(0.68, 'rgba(0,0,0,1)');
       sideGrad.addColorStop(1, 'rgba(0,0,0,1)');
       c.fillStyle = sideGrad;
+      c.fillRect(0, 0, size, size);
+
+      // Плавное растворение верхней границы штор
+      const topGrad = c.createLinearGradient(0, 0, 0, size);
+      topGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      topGrad.addColorStop(0.18, 'rgba(0,0,0,1)');
+      topGrad.addColorStop(0.30, 'rgba(0,0,0,0)');
+      topGrad.addColorStop(0.88, 'rgba(0,0,0,0)');
+      topGrad.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = topGrad;
       c.fillRect(0, 0, size, size);
     }
   }
@@ -131,8 +149,9 @@
   function update() {
     document.getElementById('vZoom').textContent = zoomEl.value + '%';
     document.getElementById('vY').textContent = offsetYEl.value + '%';
-    document.getElementById('vVig').textContent = vigEl.value + '%';
+    document.getElementById('vBri').textContent = briEl.value + '%';
     document.getElementById('vCon').textContent = conEl.value + '%';
+    document.getElementById('vVig').textContent = vigEl.value + '%';
     renderTo(view);
   }
 
@@ -147,7 +166,7 @@
     reader.readAsDataURL(file);
   });
 
-  [zoomEl, offsetYEl, vigEl, conEl].forEach(el => el.addEventListener('input', update));
+  [zoomEl, offsetYEl, briEl, conEl, vigEl].forEach(el => el.addEventListener('input', update));
 
   document.getElementById('download').addEventListener('click', () => {
     if (!loaded) { alert('Сначала выберите фото'); return; }
