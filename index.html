@@ -59,13 +59,8 @@
   </div>
 
   <div>
-    <label><span>Бархатное затемнение</span><span id="vDim">36%</span></label>
-    <input type="range" id="dim" min="0" max="70" value="36">
-  </div>
-
-  <div>
-    <label><span>Авто-сглаживание шеи</span><span id="vSmooth">100%</span></label>
-    <input type="range" id="smooth" min="0" max="100" value="100">
+    <label><span>Бархатное затемнение</span><span id="vDim">34%</span></label>
+    <input type="range" id="dim" min="0" max="70" value="34">
   </div>
 
   <div>
@@ -82,7 +77,6 @@
   const zoomEl = document.getElementById('zoom');
   const offsetYEl = document.getElementById('offsetY');
   const dimEl = document.getElementById('dim');
-  const smoothEl = document.getElementById('smooth');
   const vigEl = document.getElementById('vignette');
   let img = new Image();
   let loaded = false;
@@ -97,7 +91,6 @@
     const zoom = zoomEl.value / 100;
     const offY = (offsetYEl.value / 100) * size;
     const dim = dimEl.value / 100;
-    const smooth = smoothEl.value / 100;
     const vig = vigEl.value / 100;
 
     const scale = Math.min(size / img.width, size / img.height) * zoom;
@@ -107,25 +100,9 @@
     const y = (size - h) / 2 + offY;
 
     c.save();
-    c.filter = 'saturate(84%)';
+    c.filter = 'saturate(78%) contrast(104%)';
     c.drawImage(img, x, y, w, h);
     c.restore();
-
-    // Автоматическое деликатное выравнивание зоны шеи без перепада цвета
-    if (smooth > 0) {
-      const nx = x + w * 0.54;
-      const ny = y + h * 0.165;
-      const rx = w * 0.085;
-      const ry = h * 0.035;
-      c.save();
-      c.globalAlpha = smooth;
-      c.beginPath();
-      c.ellipse(nx, ny, rx, ry, 0, 0, Math.PI * 2);
-      c.clip();
-      c.filter = `blur(${size * 0.025}px) saturate(78%)`;
-      c.drawImage(img, x, y, w, h);
-      c.restore();
-    }
 
     if (dim > 0) {
       c.fillStyle = `rgba(8, 6, 5, ${dim})`;
@@ -165,7 +142,6 @@
     document.getElementById('vZoom').textContent = zoomEl.value + '%';
     document.getElementById('vY').textContent = offsetYEl.value + '%';
     document.getElementById('vDim').textContent = dimEl.value + '%';
-    document.getElementById('vSmooth').textContent = smoothEl.value + '%';
     document.getElementById('vVig').textContent = vigEl.value + '%';
     renderTo(view);
   }
@@ -181,7 +157,7 @@
     reader.readAsDataURL(file);
   });
 
-  [zoomEl, offsetYEl, dimEl, smoothEl, vigEl].forEach(el => el.addEventListener('input', update));
+  [zoomEl, offsetYEl, dimEl, vigEl].forEach(el => el.addEventListener('input', update));
 
   document.getElementById('download').addEventListener('click', () => {
     if (!loaded) { alert('Сначала выберите фото'); return; }
